@@ -1,0 +1,25 @@
+{
+  "id": "./%E7%94%9C%E8%9C%9C%E5%B0%8F%E5%B1%8B_%E5%AE%B6%E5%BA%AD%E6%AD%A3%E5%BC%8F%E7%89%88.html",
+  "name": "甜蜜小屋",
+  "short_name": "甜蜜小屋",
+  "lang": "zh-Hant",
+  "start_url": "./%E7%94%9C%E8%9C%9C%E5%B0%8F%E5%B1%8B_%E5%AE%B6%E5%BA%AD%E6%AD%A3%E5%BC%8F%E7%89%88.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff1df",
+  "theme_color": "#fff1df",
+  "icons": [
+    {
+      "src": "./sweet-home-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./sweet-home-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
