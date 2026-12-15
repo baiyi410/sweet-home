@@ -1,5 +1,32 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>#view #room[data-own-decor="view"]{touch-action:pan-y}
 #view #room[data-own-decor="view"] :is(.outdoor-item,[data-avatar-owner],[data-yard-owner]){pointer-events:none;touch-action:pan-y}
+</style><style>.outdoor-furniture-layer{display:contents}
+#room .scene-selected{outline:2px dashed #884d69;outline-offset:-2px;border-radius:8px}
+.scene-tools{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 8px;padding:8px;background:#fff7f2;border:1px solid #e3c5ca;border-radius:12px;color:#604640}
+.scene-tools select,.scene-tools input{min-width:0;width:100%;margin:0}
+.scene-tools select{min-height:38px}
+.scene-tools input[type=range]{height:32px;accent-color:#a76380}
+.scene-tools output{white-space:nowrap}
+.scene-layer-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
+.scene-layer-tools button{min-height:40px;margin:0;padding:4px 8px}
+.visit-workbench{display:grid;gap:8px;max-width:100%;min-width:0;scroll-margin-top:8px}
+.visit-stage,.visit-panel{min-width:0}
+.visit-stage .room-frame{width:min(100%,330px,40vh);width:min(100%,330px,40dvh)}
+.visit-stage .view-house-heading h2{margin:0 0 6px}
+.visit-stage .visit-try-bar{margin:6px 0;padding:4px 8px}
+.visit-panel{max-height:30vh;max-height:30dvh;overflow:auto;overscroll-behavior:contain;padding:0 2px 5px;scrollbar-width:thin}
+.visit-panel .mom-visit-controls{margin-top:0}
+@media(orientation:landscape) and (min-width:580px){
+ .visit-workbench{grid-template-columns:minmax(245px,1fr) minmax(0,1.2fr);align-items:start}
+ .visit-stage .room-frame{width:min(100%,330px,63vh);width:min(100%,330px,63dvh)}
+ .visit-panel{max-height:75vh;max-height:75dvh}
+}
+#room .outdoor-item[tabindex]{touch-action:none}
+.visit-panel{touch-action:pan-y}
+@media(orientation:portrait){.visit-workbench{max-height:calc(100dvh - 26px);grid-template-rows:auto minmax(95px,1fr)}}
+@media(orientation:portrait){.visit-stage{position:sticky;top:4px;z-index:1;background:#fffaf4}.visit-panel{min-height:0}}
+
+.scene-layer-tools button[data-action="sceneDone()"]{margin-inline-start:auto;background:#eed5df;font-weight:700}
 </style><style>
 #nav button[data-action]{position:relative}
 #nav button[aria-current="page"]{background:#fff4f1}
@@ -416,7 +443,7 @@ function renderMom(){
  const h=tab==='商城'?momShopPanel():tab==='背包'?card('<h2>媽媽的道具</h2><p class="muted">寵物用品不消耗；家具用完可在商城免費補充。不會動到孩子的金幣或背包。</p>'+btn('免費補滿道具','restockMom()'))+backpackInventory(k):
   card(room(MOM)+momPetGallery(k)+petCarePanel()+homeDecorPanel(MOM,k));
  $('view').innerHTML=(momBlocked?card('<p>媽媽的小屋存檔目前無法讀取，已停止寫入以保護原資料。</p>'):'')+h;
- bindOutdoorFurniture();
+
 }
 let outdoorSelected=null;const key='sweet-home-family-v1';const profiles=[{id:'kid-1',name:'璇璇',color:'#87CEEB'},{id:'kid-2',name:'妤妤',color:'#F5B5CE'},{id:'kid-3',name:'妍妍',color:'#E85D68'}];const fresh=()=>({kids:profiles.map(p=>p.name).map((name,i)=>({name,coins:0,xp:0,pet:null,affinity:0,bag:{},furniture:[],wear:'',fed:0,check:''})),tasks:[],logs:[],redeem:[]});let S;let loadedRaw=null,readBlocked=false;let storageWarning='';try{loadedRaw=localStorage.getItem(key);S=JSON.parse(loadedRaw)}catch(e){readBlocked=true;storageWarning='無法讀取存檔，已停止寫入以保護原始資料。'}const defaults=fresh();if(!S||typeof S!=='object'||!Array.isArray(S.kids)||S.kids.length!==3){if(loadedRaw!==null)readBlocked=true;S=defaults;}S.kids=defaults.kids.map((d,i)=>{let k=Object.assign({},d,Array.isArray(S.kids)?S.kids[i]:null);if(k.name===['大豬','二豬','小豬'][i])k.name=d.name;k.bag=k.bag&&typeof k.bag==='object'?k.bag:{};clearRetiredOutdoor(k);k.furniture=Array.isArray(k.furniture)?k.furniture.filter(validOutdoorPlacement).map(normalizeOutdoorPlacement):[];k.furniture.forEach(f=>{if(typeof f.uid!=='string'||!f.uid)f.uid=uid()});k.wear=typeof k.wear==='string'?k.wear:'';k.outfits=Array.isArray(k.outfits)?k.outfits:(k.wear.match(/🎀|👒/gu)||[]);k.wear=(k.wear.match(/🎀|👒/gu)||[]).filter(v=>k.outfits.includes(v)).slice(-1).join('');if(!validEggState(k)){readBlocked=true;storageWarning='寵物存檔格式異常，已停止寫入。';delete k.eggActive;delete k.eggCompanion;}if(!validPetYard(k)){readBlocked=true;storageWarning='寵物擺放資料格式異常，已停止寫入。';delete k.petYard;}if(!validAvatarLayout(k)){readBlocked=true;storageWarning='人物站位資料異常，已停止寫入。';delete k.avatarLayout;}if(!validGardenTheme(k)){readBlocked=true;storageWarning='背景存檔格式異常，已停止寫入。';delete k.gardenTheme;}if(!validDoorColor(k)){readBlocked=true;storageWarning='大門存檔格式異常，已停止寫入。';delete k.doorColor;}if(!validShutterColor(k)){readBlocked=true;storageWarning='百葉存檔格式異常，已停止寫入。';delete k.shutterColor;}if(i===0)removeLilacTestGift(k);
 return normalizeRoofT3(k)});S.tasks=Array.isArray(S.tasks)?S.tasks.filter(t=>t&&t.id!=null):defaults.tasks;S.logs=Array.isArray(S.logs)?S.logs.filter(l=>l&&l.k>=0&&l.k<3):[];S.redeem=Array.isArray(S.redeem)?S.redeem.filter(r=>r&&r.k>=0&&r.k<3):[];const historicalFamilyGroups=new Map();
@@ -666,7 +693,7 @@ function yardSprites(i,k){
    (own?' tabindex="0" data-yard-owner="'+i+'"':'')+'>'+(species?'':esc(p.pet))+'</div>';
  }).join('');
 }
-function avatarLayout(k){const p=k?.avatarLayout;return {x:p?.x??18,y:Math.max(avatarMinY(125),p?.y??73),layer:p?.layer??1};}
+function avatarLayout(k){const p=k?.avatarLayout;return {x:p?.x??18,y:Math.max(avatarMinY(125),p?.y??73),layer:p?.layer??1,...(p?.sceneScale===undefined?{}:{sceneScale:p.sceneScale})};}
 function avatarMinY(scale){return 12;}
 function validShutterColor(k){return !!k&&(k.shutterColor===undefined||['wood','lilac'].includes(k.shutterColor));}
 function selectedWindowStyle(k){return k?.windowStyle==='arch'||k?.windowStyle==='round'?k.windowStyle:'original';}
@@ -910,13 +937,13 @@ function validAvatarLayout(k){
  if(p===undefined)return true;
  if(!p||typeof p!=='object'||Array.isArray(p))return false;
  const scale=p.scale??100,layer=p.layer??1;
- return (p.scale===undefined||[75,100,125].includes(p.scale))&&(p.layer===undefined||[0,1].includes(p.layer))&&
+ return (p.scale===undefined||[75,100,125].includes(p.scale))&&(p.sceneScale===undefined||sceneScale(p)===p.sceneScale)&&(p.layer===undefined||[0,1].includes(p.layer))&&
   Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=3&&p.x<=97&&p.y>=avatarMinY(scale)&&p.y<=106;
 }
 function saveAvatarLayout(p){
  if(!canArrangeYard()||!kidAt(who))return false;
  const current=avatarLayout(kidAt(who));
- const next={x:p.x??current.x,y:Math.max(avatarMinY(125),p.y??current.y),layer:p.layer??current.layer};
+ const next={...current,x:p.x??current.x,y:Math.max(avatarMinY(125),p.y??current.y),layer:p.layer??current.layer};
  if(!validAvatarLayout({avatarLayout:next}))return false;
  kidAt(who).avatarLayout=next;return save(true);
 }
@@ -924,85 +951,12 @@ function resetAvatarPosition(){
  if(!canArrangeYard()||!kidAt(who))return false;
  const ok=saveAvatarLayout({x:18,y:73});render();return ok;
 }
-function setAvatarLayer(layer){
- if(!canArrangeYard()||!kidAt(who)||![0,1].includes(layer))return false;
- const ok=saveAvatarLayout({layer});render();return ok;
-}
 function roomAvatar(i,k){
  const own=(i===who&&tab==='小屋')||(i===MOM&&currentMomVisit()?.kid===k), p=avatarLayout(k);
  const label=esc(k.name)+'的人物'+(own?'，可拖曳':'');
  return '<div class="room-character" data-character="'+i+'" data-avatar-layer="'+p.layer+'" role="img" aria-label="'+label+
   '" style="left:'+p.x+'%;top:'+p.y+'%"'+(own?' data-avatar-owner="'+i+'" tabindex="0"':'')+'>'+'</div>';
 }
-function avatarControls(i){
- if(i!==who||tab!=='小屋')return '';
- const p=avatarLayout(kidAt(i));
- const chip=(label,fn,value,on)=>'<button type="button" data-action="'+fn+'('+value+')" aria-pressed="'+on+'">'+label+'</button>';
- return '<div class="character-position"><div class="roof-preview-controls character-choices" role="group" aria-label="人物前後層"><span>人物圖層</span>'+
-  chip('家具前','setAvatarLayer',1,p.layer===1)+chip('家具後','setAvatarLayer',0,p.layer===0)+'</div>'+
-  '<div class="character-reset"><small>拖曳可移動人物。</small>'+btn('人物回原位','resetAvatarPosition()')+'</div></div>';
-}
-function bindYardDrag(room){
- if(!room)return;
- const trial=currentMomVisit();
- let drag=null;
- for(const el of room.querySelectorAll('[data-yard-owner],[data-avatar-owner]')){
-  const isAvatar=el.dataset.avatarOwner!==undefined;
-  const owner=Number(isAvatar?el.dataset.avatarOwner:el.dataset.yardOwner),slot=Number(el.dataset.petSlot);
-  const isTrial=owner===MOM&&!!trial;
-  const chosenKid=()=>isTrial?trial.kid:kidAt(owner);
-  const usable=()=>el.isConnected&&(isTrial?currentMomVisit()===trial:canEditOutdoor()&&who===owner)&&
-    (isAvatar?!!chosenKid():!!yardPet(chosenKid(),slot)&&yardLayout(chosenKid(),slot).visible);
-  const position=()=>isAvatar?avatarLayout(chosenKid()):yardLayout(chosenKid(),slot);
-  const persist=p=>{
-   if(!usable())return false;
-   if(!isTrial)return isAvatar?saveAvatarLayout(p):saveYardPet(slot,p);
-   const before=visitSnapshot(trial),k=trial.kid;
-   if(isAvatar)k.avatarLayout={...avatarLayout(k),...p};
-   else (k.petYard??={})[slot]={...yardLayout(k,slot),...p};
-   rememberVisitChange(trial,before);return true;
-  };
-  const cap=clampYard;
-  const paint=p=>{el.style.left=p.x+'%';el.style.top=p.y+'%';};
-  const nudge=(e)=>{
-   const d={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[e.key];
-   if(!d||!usable())return;
-   e.preventDefault();const p=position();
-   const next=cap(p.x+d[0],p.y+d[1]);if(persist(next))paint(next);
-  };
-  const calculate=(d,e)=>{
-   const rect=room.getBoundingClientRect();
-   if(!rect.width||!rect.height)return d.start;
-   return cap((e.clientX-rect.left)/rect.width*100-d.dx,(e.clientY-rect.top)/rect.height*100-d.dy);
-  };
-  const finish=(e,cancel)=>{
-   if(!drag||drag.id!==e.pointerId||drag.el!==el)return;
-   const d=drag;drag=null;el.classList.remove('yard-dragging');
-   if(!usable())return;
-   if(cancel||!d.moved){paint(d.start);return;}
-   const p=calculate(d,e);
-   paint(persist(p)?p:d.start);
-  };
-  el.addEventListener('keydown',nudge);
-  el.addEventListener('pointerdown',e=>{
-   if(!usable()||drag||e.button!==0||e.isPrimary===false)return;
-   const rect=room.getBoundingClientRect();if(!rect.width||!rect.height)return;
-   const start=position();
-   el.setPointerCapture(e.pointerId);
-   drag={el,id:e.pointerId,start,px:e.clientX,py:e.clientY,dx:(e.clientX-rect.left)/rect.width*100-start.x,dy:(e.clientY-rect.top)/rect.height*100-start.y,moved:false};
-   e.preventDefault();
-  });
-  el.addEventListener('pointermove',e=>{
-   if(drag?.el!==el||drag.id!==e.pointerId||!usable())return;
-   if(!drag.moved&&Math.hypot(e.clientX-drag.px,e.clientY-drag.py)<4)return;
-   drag.moved=true;el.classList.add('yard-dragging');paint(calculate(drag,e));
-  });
-  el.addEventListener('pointerup',e=>finish(e,false));
-  el.addEventListener('pointercancel',e=>finish(e,true));
-  el.addEventListener('lostpointercapture',e=>finish(e,true));
- }
-}
-
 function validEggState(k){
  if(!k||(k.eggNoticeSeen!==undefined&&typeof k.eggNoticeSeen!=='boolean'))return false;
  const supported=['🐷','🐰','🐻','🐱','🐶'];
@@ -1209,10 +1163,6 @@ function clampOutdoor(i,size,x,y){
  return [Math.min(r,Math.max(l,x)),Math.min(b,Math.max(t,y))];
 }
 function normalizeOutdoorPlacement(f){if(validOutdoorPlacement(f))[f.x,f.y]=clampOutdoor(f.i,outdoorSize(f),f.x,f.y);return f;}
-function returnSelectedOutdoor(){
- if(!canEditOutdoor())return false;
- const j=selectedOutdoorIndex(kidAt(who));return j>=0&&returnFurniture(j);
-}
 function validOutdoorPlacement(f){
  return !!f&&outdoorIsItem(f.i)&&Number.isFinite(f.x)&&Number.isFinite(f.y)&&
  (f.size===undefined||(Number.isInteger(f.size)&&f.size>=50&&f.size<=150));
@@ -1235,94 +1185,17 @@ function furnitureVisual(i){
  return outdoorIsItem(i)?'<svg viewBox="0 0 64 60" aria-hidden="true" focusable="false">'+shade+art[i]+'</svg>':'';
 }
 function outdoorScene(i,k){
- const own=i===who&&canEditOutdoor(),j0=own?selectedOutdoorIndex(k):-1;
+ const own=i===who&&canEditOutdoor();
  return '<div class="outdoor-furniture-layer">'+k.furniture.map((f,j)=>{
   const [x,y]=clampOutdoor(f.i,outdoorSize(f),f.x,f.y);
   const trial=currentMomVisit(),testing=trial?.kid===k;
-  const attrs=own||testing?' tabindex="0" role="button" aria-pressed="'+(testing?trial.selected===f.uid:j===j0)+'" aria-label="調整 '+esc(goods[f.i][0])+'"'+(testing?' data-visit-furniture="true"':''):' aria-hidden="true"';
+  const attrs=own||testing?' tabindex="0" role="button" aria-label="調整 '+esc(goods[f.i][0])+'"':' aria-hidden="true"';
   return '<span class="item outdoor-item" data-j="'+j+'" data-furniture="'+f.i+'"'+attrs+' style="left:'+x+'%;top:'+y+'%;--furniture-size:'+(outdoorSize(f)/100)+';z-index:'+(j+1)+'">'+furnitureVisual(f.i)+'</span>';
  }).join('')+'</div>';
 }
-function selectedOutdoorIndex(k){return outdoorSelected?.owner===who?k.furniture.findIndex(f=>f.uid===outdoorSelected.uid):-1;}
-function outdoorEditor(i,k){
- if(i!==who||tab!=='小屋')return '';
- const j=selectedOutdoorIndex(k),f=k.furniture[j];
- return '<section id="outdoor-editor" '+(!f?'hidden':'')+'>'+(!f?'':'<div class="outdoor-edit-head"><b>'+esc(goods[f.i][0])+'</b>'+btn('完成調整','closeOutdoorFurniture()')+'</div>'+
-  '<label class="outdoor-range-label" for="outdoor-size">家具大小 <output id="outdoor-size-value">'+outdoorSize(f)+'%</output></label>'+
-  '<input id="outdoor-size" type="range" min="50" max="150" step="1" value="'+outdoorSize(f)+'">'+
-  '<div class="outdoor-edit-buttons">'+btn('恢復原大小','setOutdoorSize(100)')+btn('往前一層','moveOutdoorLayer(1)',j>=k.furniture.length-1) +btn('往後一層','moveOutdoorLayer(-1)',j<=0)+btn('收回背包','returnSelectedOutdoor()')+'</div>')+'</section>';
-}
 function canEditOutdoor(){return canArrangeYard()&&!!$('home-decor')?.open;}
-function paintOutdoorEditor(){
- const host=$('outdoor-editor');if(host)host.outerHTML=outdoorEditor(who,kidAt(who));
- document.querySelectorAll('#view #room .outdoor-item').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.j)===selectedOutdoorIndex(kidAt(who)))));
-}
-function selectOutdoorFurniture(j){
- if(!canEditOutdoor()||!Number.isInteger(j))return false;
- const f=kidAt(who)?.furniture[j];if(!f)return false;
- outdoorSelected={owner:who,uid:f.uid};paintOutdoorEditor();syncDecorEditorDock();
- if($('home-decor')?.open)$('decor-editor-dock')?.scrollIntoView({block:'nearest'});
- return true;
-}
-function jumpOutdoorFurniture(j){if(!selectOutdoorFurniture(j))return false;document.querySelector("#view .room-frame")?.scrollIntoView({block:"start"});return true;}
-function closeOutdoorFurniture(){if(!canEditOutdoor())return false;outdoorSelected=null;paintOutdoorEditor();syncDecorEditorDock();return true;}
-function paintOutdoorSize(j,n){
- const el=document.querySelector('#view #room .outdoor-item[data-j="'+j+'"]'),f=kidAt(who)?.furniture[j];
- if(el&&f){const [x,y]=clampOutdoor(f.i,n,f.x,f.y);el.style.setProperty('--furniture-size',String(n/100));el.style.left=x+'%';el.style.top=y+'%';}
- const v=$('outdoor-size-value');if(v)v.textContent=n+'%';
-}
-function setOutdoorSize(n){
- if(!canEditOutdoor()||!Number.isInteger(n)||n<50||n>150)return false;
- const k=kidAt(who),j=selectedOutdoorIndex(k),f=k.furniture[j];if(!f)return false;
- const before=outdoorSize(f);
- [f.x,f.y]=clampOutdoor(f.i,n,f.x,f.y);f.size=n;if(!save(true)){paintOutdoorEditor();paintOutdoorSize(j,before);return false;}
- paintOutdoorSize(j,n);const slider=$('outdoor-size');if(slider)slider.value=String(n);return true;
-}
-function moveOutdoorLayer(delta){
- if(!canEditOutdoor()||![-1,1].includes(delta))return false;
- const k=kidAt(who),i=selectedOutdoorIndex(k),j=i+delta;
- if(i<0||j<0||j>=k.furniture.length)return false;
- [k.furniture[i],k.furniture[j]]=[k.furniture[j],k.furniture[i]];
- if(!save(true)){render();return false;}render();return true;
-}
-function bindOutdoorFurniture(){
- if(tab!=='小屋'||who===3)return;
- const roomEl=$('room');if(!roomEl)return;
- for(const el of document.querySelectorAll('#view #room .outdoor-item')){
-  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectOutdoorFurniture(Number(el.dataset.j));}};
-  el.onpointerdown=e=>{
-   if(e.isPrimary===false||e.button!==0||!canEditOutdoor())return;
-   const j=Number(el.dataset.j),f=kidAt(who)?.furniture[j],start=roomEl.getBoundingClientRect();
-   if(!f||!start.width||!start.height)return;
-   const old=[f.x,f.y],offX=(e.clientX-start.left)/start.width*100-f.x,offY=(e.clientY-start.top)/start.height*100-f.y;
-   let moved=false,x=f.x,y=f.y;
-   const paint=()=>{el.style.left=x+'%';el.style.top=y+'%';};
-   el.setPointerCapture(e.pointerId);
-   el.onpointermove=m=>{
-    if(m.pointerId!==e.pointerId||(!moved&&Math.hypot(e.clientX-m.clientX,e.clientY-m.clientY)<4))return;
-    const r=roomEl.getBoundingClientRect();if(!r.width||!r.height)return;moved=true;
-    [x,y]=clampOutdoor(f.i,outdoorSize(f),(m.clientX-r.left)/r.width*100-offX,(m.clientY-r.top)/r.height*100-offY);paint();
-   };
-   function finish(m,cancel){
-    if(m.pointerId!==e.pointerId)return;
-    el.onpointermove=el.onpointerup=el.onpointercancel=el.onlostpointercapture=null;
-    if(cancel){[x,y]=old;paint();return;}
-    if(!moved){selectOutdoorFurniture(j);return;}
-    if(!canEditOutdoor()||kidAt(who)?.furniture[j]?.uid!==f.uid){[x,y]=old;paint();return;}
-    f.x=x;f.y=y;if(!save(true))render();else selectOutdoorFurniture(j);
-   }
-   el.onpointerup=m=>finish(m,false);el.onpointercancel=el.onlostpointercapture=m=>finish(m,true);
-  };
- }
-}
-document.addEventListener('input',e=>{
- if(e.target.id!=='outdoor-size'||!canEditOutdoor())return;
- const j=selectedOutdoorIndex(kidAt(who));if(j>=0)paintOutdoorSize(j,Number(e.target.value));
-});
-document.addEventListener('change',e=>{if(e.target.id==='outdoor-size')setOutdoorSize(Number(e.target.value));
- if(e.target.id==='decor-furniture-select'&&e.target.value!=='')selectOutdoorFurniture(Number(e.target.value));});
-
-const avatarSpec={canvas:512,body:'shared-girl-v1',anchors:{head:[256,100],face:[256,190],neck:[256,290],body:[256,350]},slots:{head:[2,3]}};function room(i,k=kidAt(i)){let level=1+Math.floor(k.xp/100),material=['稻草','木頭','磚瓦'][Math.min(2,Math.floor(k.xp/100))];return `<div class="view-house-heading"><h2><span class="kid-dot" style="background:${profiles[i]?.color||'#ba8a9e'}"></span>${esc(k.name)}的甜蜜小屋</h2>${i===who&&tab==='小屋'&&!window.rewardOpen?'<button type="button" id="home-decor-toggle" aria-controls="home-decor" aria-expanded="false" data-action="toggleHomeDecor()">布置小屋</button>':''}</div><div class="room-frame"><div class="room" id="room" data-garden-theme="${gardenTheme(k)}" data-door-color="${selectedDoorColor(k)}" data-window-style="${selectedWindowStyle(k)}" data-roof-palette="${roofChoiceT3(k)}"><div class="facade-pilot-art" aria-hidden="true">${selectedWindowStyle(k)==='original'?'':'<span class="window-style-patch"></span>'}</div><div class="house" data-wall-color="${wallColorT4(k)}"><div class="window"></div></div><div class="roof${roofChoiceT3(k)==='sky'?' roof-preview-sky':''}" style="background:${['#e4c77f','#c89d78','#d99890'][Math.min(2,level-1)]}"></div><div class="orn-scene-layer">${ornamentSprites(k,i)}</div>${roomAvatar(i,k)}${yardSprites(i,k)}${outdoorScene(i,k)}</div></div>${outdoorEditor(i,k)}${i===who&&tab==='小屋'?'':petStats56(k)}`}function redemptionPanel(){return card('<h2>實體獎勵兌換中心</h2><p>審核通過後，實際領取獎勵再填寫內容並確認。</p>'+ (S.redeem.map((r,i)=>r.k!==who?'':'<article><b>'+esc(r.name)+'</b><p>'+esc(r.status==='已核准'?'等待兌換':r.status==='退回'?'駁回，已退款':r.status)+'</p><small>'+ (r.decided?new Date(r.decided).toLocaleString('zh-TW'):'時間未知')+'</small>'+ (r.status==='已核准'?'<p><input id="detail'+i+'" maxlength="200" placeholder="輸入實際兌換內容" value="'+esc(r.detail||'')+'">'+btn('已兌換',`childFulfill(${i})`)+'</p>':r.detail?'<p>兌換內容：'+esc(r.detail)+'</p>':'')+'</article>').join('')||'尚無兌換紀錄'))}
+function paintOutdoorEditor(){paintSceneTools();}
+const avatarSpec={canvas:512,body:'shared-girl-v1',anchors:{head:[256,100],face:[256,190],neck:[256,290],body:[256,350]},slots:{head:[2,3]}};function room(i,k=kidAt(i)){let level=1+Math.floor(k.xp/100),material=['稻草','木頭','磚瓦'][Math.min(2,Math.floor(k.xp/100))];return `<div class="view-house-heading"><h2><span class="kid-dot" style="background:${profiles[i]?.color||'#ba8a9e'}"></span>${esc(k.name)}的甜蜜小屋</h2>${i===who&&tab==='小屋'&&!window.rewardOpen?'<button type="button" id="home-decor-toggle" aria-controls="home-decor" aria-expanded="false" data-action="toggleHomeDecor()">布置小屋</button>':''}</div><div class="room-frame"><div class="room" id="room" data-scene-owner="${i}" data-scene-visit="${currentMomVisit()?.kid===k}" data-garden-theme="${gardenTheme(k)}" data-door-color="${selectedDoorColor(k)}" data-window-style="${selectedWindowStyle(k)}" data-roof-palette="${roofChoiceT3(k)}"><div class="facade-pilot-art" aria-hidden="true">${selectedWindowStyle(k)==='original'?'':'<span class="window-style-patch"></span>'}</div><div class="house" data-wall-color="${wallColorT4(k)}"><div class="window"></div></div><div class="roof${roofChoiceT3(k)==='sky'?' roof-preview-sky':''}" style="background:${['#e4c77f','#c89d78','#d99890'][Math.min(2,level-1)]}"></div><div class="orn-scene-layer">${ornamentSprites(k,i)}</div>${roomAvatar(i,k)}${yardSprites(i,k)}${outdoorScene(i,k)}</div></div>${i===who&&tab==='小屋'||currentMomVisit()?.kid===k?'':petStats56(k)}`}function redemptionPanel(){return card('<h2>實體獎勵兌換中心</h2><p>審核通過後，實際領取獎勵再填寫內容並確認。</p>'+ (S.redeem.map((r,i)=>r.k!==who?'':'<article><b>'+esc(r.name)+'</b><p>'+esc(r.status==='已核准'?'等待兌換':r.status==='退回'?'駁回，已退款':r.status)+'</p><small>'+ (r.decided?new Date(r.decided).toLocaleString('zh-TW'):'時間未知')+'</small>'+ (r.status==='已核准'?'<p><input id="detail'+i+'" maxlength="200" placeholder="輸入實際兌換內容" value="'+esc(r.detail||'')+'">'+btn('已兌換',`childFulfill(${i})`)+'</p>':r.detail?'<p>兌換內容：'+esc(r.detail)+'</p>':'')+'</article>').join('')||'尚無兌換紀錄'))}
 function childFulfill(i){if(who<0||who>=3||tab!=='背包')return false;let r=S.redeem[i];if(!r||r.k!==who||r.status!=='已核准')return;let d=$('detail'+i).value.trim();if(!d)return alert('請輸入實際兌換內容');r.detail=d.slice(0,200);r.approvedAt=r.approvedAt||r.decided;r.status='已兌現';r.decided=Date.now();act()}
 function restoreMail(physical=false){if(who===3)return;let k=kidAt(who);Object.keys(k.mail||{}).forEach(id=>{if(k.mail[id]==='deleted'&&(id.startsWith('r')===physical))k.mail[id]='read'});act()}
 function pendingPanel(i){
@@ -1345,7 +1218,7 @@ function reviewRow(name,task,points,first,second){return '<div class="review-row
  } if(who===MOM){renderMom();return;} if(who===3&&!['審核','任務管理','家庭紀錄','存檔管理','家長設定'].includes(tab))tab='家庭紀錄';if(who!==3&&!['小屋','寵物','任務','商城','背包','拜訪','家庭挑戰'].includes(tab))tab='小屋'; appendMomRole();$('who').style.borderColor=profiles[who]?.color||'#d9b8ae';$('balance').style.background=profiles[who]?.color||'#f9e4aa';$('balance').textContent=who===3?'家長模式':'🪙 '+kidAt(who).coins+' 金幣';let tabs=who===3?['審核','任務管理','家庭紀錄','存檔管理','家長設定']:['小屋','寵物','任務','商城','背包','拜訪','家庭挑戰'];$('nav').innerHTML=tabs.map(t=>btn(t,`go('${t}')`)).join('');if(who!==3&&tab==='寵物')tab='小屋';let h='',k=kidAt(who);if(tab==='家長設定'&&who===3)h=card('<h2>家長設定</h2>'+parentPinSettings()+'<p>復原金鑰不包含於遊戲備份，請另外保存。</p>');if(tab==='小屋'){h=card(room(who)+petCarePanel()+homeDecorPanel(who,k)+btn(k.check===day()?'今日已簽到（+5 金幣）':'每日簽到 +5 金幣','check()',k.check===day())+'<p class="muted">進入「布置小屋」後可移動家具、調大小、調圖層或收回背包。寵物不會因未完成任務而受傷。</p>')+pendingPanel(who)+friendshipPanel()+inbox(who)}if(tab==='任務'||tab==='家庭挑戰'){let ts=S.tasks.filter(t=>tab==='家庭挑戰'?t.type==='家庭':t.type!=='家庭'&&!tempHidden(t));h=ts.map(t=>{let l=status(t,who);return card(`<div class="line"><div><b>${esc(t.name)}</b><p>${t.type} · +${t.p} 金幣${t.type==='臨時'?' · '+tempMode(t)+' · 已回報 '+tempUsed(t)+'/'+tempLimit(t)+(t.expiresAt?' · 截止 '+expiryValue(t):''):''}</p>${timeLabel(t)}</div>${btn(l?l.status:tempState(t)==='已完成'?'已完成':tempFull(t)?'名額已滿':'完成回報',`report(${t.id})`,!!l||tempFull(t)||tempState(t)!=='進行中')}</div>${t.type==='家庭'?'<p>三人皆核准後每人領取獎勵 · 全家進度 '+S.kids.filter((_,i)=>(status(t,i)||{}).status==='已核准').length+'/3</p>':''}`)}).join('')||card('目前沒有任務，請家長至任務管理新增。')}if(tab==='商城')h=shopNav55()+(shopCategory55===1?homeDecorShopSection():'')+goods.map((g,i)=>shopCategory55===1||[8,9].includes(i)||!shopGroups55[shopCategory55].includes(g[3])?'':card(`<div class="line${shopCategory55===0?' pet-shop-aligned':''}${i===14?' star-toy-compact':''}"><span style="font-size:32px">${g[1]}</span><div>${g[0]}<br><small>${g[3]} · ${g[2]} 金幣</small>${shopPetLabel56(k,i)}${shopOwnedCount(k.bag[i]||0)}</div>${btn(petLocked56(k,i)?(i===14?'未解鎖':petLockLabel(k,i)):g[3]==='服裝'&&(k.bag[i]||k.outfits.includes(g[1]))?'已擁有':'購買',`buy(${i})`,petLocked56(k,i)||k.coins<g[2]||(g[3]==='服裝'&&!!(k.bag[i]||k.outfits.includes(g[1]))))}</div>`)).join('');if(tab==='背包')h=backpackInventory(k);if(tab==='背包')h+=inbox(who);if(tab==='背包'&&!k.pet)h=card('寵物食物需先孵化；家具可直接使用。'+btn('去選寵物蛋','startEggFromBag()'))+h;if(tab==='拜訪'){if(visit===who)visit=(who+1)%3;
 const familyButtons=S.kids.map((a,i)=>i===who?'':btn(esc(a.name),`visit=${i};render()`)).join('')+btn('媽媽的示範小屋','viewMomDemo()',visit===MOM);
 if(visit===MOM)h=card(familyButtons+momVisitContent());
-else h=card(familyButtons+room(visit)+btn('打招呼','interact(0)')+btn('摸摸寵物','interact(1)',!S.kids[visit].pet)+btn('贈送愛心','interact(2)')+btn('一起玩耍','interact(3)',!k.pet||!S.kids[visit].pet)+btn('分享蘋果','interact(4)',!k.pet||!S.kids[visit].pet||!k.bag[0])+btn('分享牛奶','interact(5)',!k.pet||!S.kids[visit].pet||!k.bag[1])+'<p class="muted">每組寵物每日可分享蘋果、牛奶各一次，雙方共用上限。</p><h2>共同友情值</h2>'+meter(S.friendship[pair(who,visit)]||0))}if(tab==='審核'){h=card('<h2>任務回報</h2>'+ (S.logs.map((l,i)=>l.status==='待審核'?(l.due?timedReview(l,i):reviewRow((S.kids[l.k]?.name||'未知角色'),l.name,'+'+l.p+' 金幣',btn('核准',`approve(${i},true)`),btn('退回',`approve(${i},false)`))):'').join('')||'沒有待審核任務'))+card('<h2>家長直接登記限時任務</h2>'+S.tasks.filter(t=>t.clock&&tempState(t)==='進行中').map(t=>'<p>'+esc(t.name)+' '+S.kids.map((k,i)=>btn(k.name,`parentReport(${t.id},${i})`,!!status(t,i)||tempFull(t))).join('')+'</p>').join('')+'<h2>任務審核紀錄</h2>'+S.logs.filter(l=>l.verdict).slice().reverse().map(l=>'<p>'+esc((S.kids[l.k]?.name||'未知角色'))+' · '+esc(l.name)+' · '+esc(l.verdict)+' · '+esc(l.reason||'')+'</p>').join(''))+card('<h2>現實獎勵</h2>'+(S.redeem.map((r,i)=>r.status==='待審核'?reviewRow((S.kids[r.k]?.name||r.k?.name||'未知角色'),r.name,'',btn('核准',`redeem(${i},true)`),btn('退回退款',`redeem(${i},false)`)):'').join('')||'沒有待審核兌換'))+card('<h2>待實際兌現</h2>'+(S.redeem.map((r,i)=>r.status==='已核准'?reviewRow((S.kids[r.k]?.name||r.k?.name||'未知角色'),r.name,'',btn('確認已兌現',`fulfill(${i})`),''):'').join('')||'沒有等待兌現獎勵'))}if(tab==='任務管理')h=taskManager();if(tab==='家庭紀錄')h=S.kids.map((a,i)=>card(`<h2>${esc(a.name)}</h2>金幣 ${a.coins} · 經驗 ${a.xp}<p>已核准任務 ${S.logs.filter(l=>l.k===i&&l.status==='已核准').length} 件</p>`+S.redeem.filter(r=>r.k===i).map(r=>`<p>${esc(r.name)}：${r.status}${r.detail?' · '+esc(r.detail):''}</p>`).join(''))).join('');if(tab==='存檔管理'&&who===3)h=manage();if(tab==='背包')h+=collection(who)+auditPanel(who);$('view').innerHTML=(notice?card('<b role="status">'+esc(notice)+'</b>'):'')+h;notice='';if(tab==='任務管理'&&taskOpen!==null)taskSync(taskOpen);bindOutdoorFurniture()}function uid(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}
+else h=card(familyButtons+room(visit)+btn('打招呼','interact(0)')+btn('摸摸寵物','interact(1)',!S.kids[visit].pet)+btn('贈送愛心','interact(2)')+btn('一起玩耍','interact(3)',!k.pet||!S.kids[visit].pet)+btn('分享蘋果','interact(4)',!k.pet||!S.kids[visit].pet||!k.bag[0])+btn('分享牛奶','interact(5)',!k.pet||!S.kids[visit].pet||!k.bag[1])+'<p class="muted">每組寵物每日可分享蘋果、牛奶各一次，雙方共用上限。</p><h2>共同友情值</h2>'+meter(S.friendship[pair(who,visit)]||0))}if(tab==='審核'){h=card('<h2>任務回報</h2>'+ (S.logs.map((l,i)=>l.status==='待審核'?(l.due?timedReview(l,i):reviewRow((S.kids[l.k]?.name||'未知角色'),l.name,'+'+l.p+' 金幣',btn('核准',`approve(${i},true)`),btn('退回',`approve(${i},false)`))):'').join('')||'沒有待審核任務'))+card('<h2>家長直接登記限時任務</h2>'+S.tasks.filter(t=>t.clock&&tempState(t)==='進行中').map(t=>'<p>'+esc(t.name)+' '+S.kids.map((k,i)=>btn(k.name,`parentReport(${t.id},${i})`,!!status(t,i)||tempFull(t))).join('')+'</p>').join('')+'<h2>任務審核紀錄</h2>'+S.logs.filter(l=>l.verdict).slice().reverse().map(l=>'<p>'+esc((S.kids[l.k]?.name||'未知角色'))+' · '+esc(l.name)+' · '+esc(l.verdict)+' · '+esc(l.reason||'')+'</p>').join(''))+card('<h2>現實獎勵</h2>'+(S.redeem.map((r,i)=>r.status==='待審核'?reviewRow((S.kids[r.k]?.name||r.k?.name||'未知角色'),r.name,'',btn('核准',`redeem(${i},true)`),btn('退回退款',`redeem(${i},false)`)):'').join('')||'沒有待審核兌換'))+card('<h2>待實際兌現</h2>'+(S.redeem.map((r,i)=>r.status==='已核准'?reviewRow((S.kids[r.k]?.name||r.k?.name||'未知角色'),r.name,'',btn('確認已兌現',`fulfill(${i})`),''):'').join('')||'沒有等待兌現獎勵'))}if(tab==='任務管理')h=taskManager();if(tab==='家庭紀錄')h=S.kids.map((a,i)=>card(`<h2>${esc(a.name)}</h2>金幣 ${a.coins} · 經驗 ${a.xp}<p>已核准任務 ${S.logs.filter(l=>l.k===i&&l.status==='已核准').length} 件</p>`+S.redeem.filter(r=>r.k===i).map(r=>`<p>${esc(r.name)}：${r.status}${r.detail?' · '+esc(r.detail):''}</p>`).join(''))).join('');if(tab==='存檔管理'&&who===3)h=manage();if(tab==='背包')h+=collection(who)+auditPanel(who);$('view').innerHTML=(notice?card('<b role="status">'+esc(notice)+'</b>'):'')+h;notice='';if(tab==='任務管理'&&taskOpen!==null)taskSync(taskOpen);}function uid(){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}
 function backpackInventory(k){
  const held=isMomKid(k)?momSupplies():Object.keys(k.bag||{}).map(Number).filter(i=>goods[i]&&k.bag[i]>0);
  const visible=[...new Set([...held,...outdoorIds().filter(i=>k.furniture.some(f=>f.i===i))])].sort((l,r)=>l-r);
@@ -1424,7 +1297,7 @@ function exportAll(){if(who!==3)return;try{let data={format:'three-pigs-backup-a
 
 S.kids.forEach(k=>k.furniture.forEach(f=>{if(f&&(!f.uid||typeof f.uid!=='string'))f.uid=uid()}));committed=clone(S);
 function importText(){if(who!==3)return;try{applyImport(JSON.parse($('importtext').value))}catch(e){alert('JSON 格式錯誤，未匯入')}}function showSaveText(){if(who!==3)return;let t=$('importtext');t.value=JSON.stringify(plain(S));t.focus();t.select()}const productIds=['apple','milk','bow','hat','bed','plant','sofa','bicycle','movie','snack'];
-const actions={manageKidPin,switcher,undoMomVisit,toggleVisitStar,addVisitFurniture,closeVisitFurniture,shiftVisitFurniture,removeVisitFurniture,resetMomVisit,placeFromDecorBag,enableParentPin,disableParentPin,viewMomDemo,setMomPetPreview,restockMom,toggleHomeDecor,returnSelectedOutdoor,selectOutdoorFurniture,jumpOutdoorFurniture,closeOutdoorFurniture,setOutdoorSize,moveOutdoorLayer,backToHomeDecor,buyOrnament,openOrnamentShop,toggleRoofStar,switchDoorOrnament,openPotSlot,choosePotFlower,chooseWindowStyle,chooseDoorColor,chooseGardenTheme,setAvatarLayer,resetAvatarPosition,toggleYardPet,showEggPicker,selectEggSpecies,leaveEggPicker,postponeEgg,confirmEggChoice,startEggFromBag,switchEggPet,petShop56,shopSelect55,auditPageChange55,care,taskSwitch,taskToggle,judgeTime,parentReport,clearArchived,expiryQuick,setupRecovery,changePin,exportAll,mailDetail,restoreManual,chooseAudit,importText,showSaveText,exportSave,importSave,restoreSave,manualBackup,repair,childFulfill,restoreMail,affection,mailAction,returnFurniture,interact,go,report,approve,check,buy,useItem,redeem,add,rename,editTask,moveTask,removeTask,fulfill};document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;const a=b.dataset.action;
+const actions={manageKidPin,switcher,undoMomVisit,toggleVisitStar,addVisitFurniture,resetMomVisit,placeFromDecorBag,enableParentPin,disableParentPin,viewMomDemo,setMomPetPreview,restockMom,toggleHomeDecor,backToHomeDecor,buyOrnament,openOrnamentShop,toggleRoofStar,switchDoorOrnament,openPotSlot,choosePotFlower,chooseWindowStyle,chooseDoorColor,chooseGardenTheme,resetAvatarPosition,toggleYardPet,showEggPicker,selectEggSpecies,leaveEggPicker,postponeEgg,confirmEggChoice,startEggFromBag,switchEggPet,petShop56,shopSelect55,auditPageChange55,care,taskSwitch,taskToggle,judgeTime,parentReport,clearArchived,expiryQuick,setupRecovery,changePin,exportAll,mailDetail,restoreManual,chooseAudit,importText,showSaveText,exportSave,importSave,restoreSave,manualBackup,repair,childFulfill,restoreMail,affection,mailAction,returnFurniture,interact,go,report,approve,check,buy,useItem,redeem,add,rename,editTask,moveTask,removeTask,fulfill};document.addEventListener('click',e=>{const b=e.target.closest('button[data-action]');if(!b||b.disabled)return;const a=b.dataset.action;
  if(childNeedsPin()&&a!=='switcher('+who+')')return;const v=a.match(/^visit=(\d);render\(\)$/);if(v){momVisit=null;visit=Number(v[1]);render();return}const m=a.match(/^(\w+)\((.*)\)$/);if(!m||!Object.prototype.hasOwnProperty.call(actions,m[1]))return;const args=m[2]?m[2].split(',').map(x=>x.startsWith("'")?x.slice(1,-1):x==='true'?true:x==='false'?false:Number(x)):[];actionSaved=true;actions[m[1]](...args)});document.addEventListener('input',e=>{if(e.target.closest('.task-form'))taskDirty=true});document.addEventListener('change',e=>{let f=e.target.closest('.task-form');if(f){taskDirty=true;taskSync(f.dataset.taskForm==='new'?'new':Number(f.dataset.taskForm))}});$('who').addEventListener('change',e=>switcher(e.target.value));render();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&who!==3&&tab==='任務')render();else if(!document.hidden&&who===3&&tab==='任務管理'&&!taskDirty&&!document.activeElement?.matches('input,select,textarea'))render()});setInterval(()=>{if(who!==3&&tab==='任務')render()},30000);if(storageWarning){var w=document.createElement('p');w.textContent=storageWarning;document.querySelector('main').appendChild(w);}
 
 /* Reward extension V0.4.4: deliberately isolated from legacy storage. */
@@ -1923,8 +1796,6 @@ function renderPetGrowth(k){
 }
 (function(){
  const oldRender=render;
- render=function(){oldRender.apply(this,arguments);bindYardDrag(document.querySelector('#view #room'));};
- bindYardDrag(document.querySelector('#view #room'));
 })();
 
 function reviewDue48(v){
@@ -2004,26 +1875,19 @@ function buyExterior(id){
 function buyLilacRoof(){return buyExterior('roof-lilac');}
 Object.assign(actions,{buyExterior,buyLilacRoof});
 function syncDecorEditorDock(){
- const button=$('home-decor-toggle'),editor=$('outdoor-editor'),panel=$('home-decor'),dock=$('decor-editor-dock');
- if(!button||!editor||!panel||!dock)return;
- if(editor.parentNode!==dock)dock.append(editor);
+ const panel=$('home-decor');if(!panel)return;
  const editing=canEditOutdoor();
- if(!editing&&outdoorSelected?.owner===who){outdoorSelected=null;paintOutdoorEditor();}
+ if(!editing&&outdoorSelected?.owner===who)outdoorSelected=null;
  const scene=$('room');scene?.setAttribute('data-own-decor',editing?'edit':'view');
  document.querySelectorAll('#view #room .outdoor-item').forEach(el=>{
   if(editing){
    el.removeAttribute('aria-hidden');el.setAttribute('tabindex','0');el.setAttribute('role','button');
    el.setAttribute('aria-label','調整 '+goods[Number(el.dataset.furniture)][0]);
-   el.setAttribute('aria-pressed',String(Number(el.dataset.j)===selectedOutdoorIndex(kidAt(who))));
   }else{
    ['tabindex','role','aria-label','aria-pressed'].forEach(a=>el.removeAttribute(a));el.setAttribute('aria-hidden','true');
   }
  });
- const pick=$('decor-furniture-select');
- if(pick){
-  const i=panel.open?selectedOutdoorIndex(kidAt(who)):-1;
-  pick.value=i<0?'':String(i);
- }
+ if(typeof paintSceneTools==='function')paintSceneTools();
 }
 function syncHomeDecorToggle(){
  const button=$('home-decor-toggle'),panel=$('home-decor');
@@ -2074,9 +1938,9 @@ function momVisitContent(){
  const p=currentMomVisit();if(!p)return '';
  const k=p.kid;
  return '<p class="muted">先看媽媽現在的布置。可以免費試搭；離開後不保留，也不會改到媽媽的小屋。</p>'+
-  room(MOM,k)+'<div class="visit-try-bar" aria-label="試搭工具"><span class="visit-try-label"><b>試搭工具</b><small id="visit-undo-status" role="status">'+visitUndoLabel(p)+'</small></span>'+
+  '<div class="visit-workbench"><div class="visit-stage">'+room(MOM,k)+'<div class="visit-try-bar" aria-label="試搭工具"><span class="visit-try-label"><b>試搭工具</b><small id="visit-undo-status" role="status">'+visitUndoLabel(p)+'</small></span>'+
   '<button type="button" id="visit-undo" data-action="undoMomVisit()"'+(p.undo?'':' disabled')+'>復原上一步</button></div>'+
-  visitFurnitureEditor(p)+momVisitControls(p)+momPetGallery(k);
+  '<div id="scene-tool-host"></div></div><div id="visit-options" class="visit-panel">'+momVisitControls(p)+momPetGallery(k)+'</div></div>';
 }
 function momVisitControls(p){
  const k=p.kid;
@@ -2092,10 +1956,8 @@ function momVisitControls(p){
    return '<option value="'+code+'"'+(value===code?' selected':'')+'>'+item.name+'</option>';
   }).join('')+'</select></label>').join('');
  const things=[15,16,17,5,7].map(id=>btn(goods[id][0],'addVisitFurniture('+id+')')).join('');
- const pick=k.furniture.map((f,j)=>'<option value="'+j+'"'+(p.selected===f.uid?' selected':'')+'>'+(j+1)+'．'+esc(goods[f.i][0])+'</option>').join('');
  return '<details id="mom-visit-controls" class="mom-visit-controls"'+(p.open?' open':'')+'><summary>試搭媽媽小屋（不儲存）</summary>'+
-  '<div class="visit-theme-grid">'+selects+'</div>'+visitOrnamentControls(k)+'<p class="decor-row-tip">可拖曳人物、寵物和家具；點家具可調整大小和圖層。</p>'+
-  '<label>選一件已擺放的家具 <select id="visit-furniture-select"><option value="">請選擇</option>'+pick+'</select></label>'+
+  '<div class="visit-theme-grid">'+selects+'</div>'+visitOrnamentControls(k)+'<p class="decor-row-tip">拖曳可移動；點圖或選對象可調大小與前後圖層。</p>'+
   '<p>試擺家具</p><div class="visit-furniture-stock">'+things+'</div>'+
   btn('恢復媽媽原樣','resetMomVisit()')+'</details>';
 }
@@ -2123,23 +1985,15 @@ function toggleVisitStar(i){
  const p=currentMomVisit();if(!p||!Number.isInteger(i)||i<0||i>=slotGroup('roof').spots.length)return false;
  return setVisitOrnament('roof',i,displaySlots(p.kid).roof[i]==='star'?'empty':'star');
 }
-function visitFurnitureEditor(p){
- const i=p.kid.furniture.findIndex(f=>f.uid===p.selected),f=p.kid.furniture[i];if(!f)return '';
- return '<section id="outdoor-editor" aria-label="試搭家具調整"><div class="outdoor-edit-head"><b>'+esc(goods[f.i][0])+'</b>'+btn('完成調整','closeVisitFurniture()')+'</div>'+
-  '<label class="outdoor-range-label" for="visit-furniture-size">家具大小 <output id="visit-size-value">'+outdoorSize(f)+'%</output></label>'+
-  '<input id="visit-furniture-size" type="range" min="50" max="150" value="'+outdoorSize(f)+'">'+
-  '<div class="outdoor-edit-buttons">'+btn('往前一層','shiftVisitFurniture(1)',i>=p.kid.furniture.length-1)+
-  btn('往後一層','shiftVisitFurniture(-1)',i===0)+btn('取下','removeVisitFurniture()')+'</div></section>';
-}
 function rerenderMomVisit(){
  const p=currentMomVisit();if(!p)return false;
  const panel=$('mom-visit-controls');
  if(panel)p.open=panel.open;
- const y=window.scrollY,el=document.activeElement,key=el?.dataset?.visitTheme,action=el?.dataset?.action,id=el?.id;
+ const y=window.scrollY,inner=$("visit-options")?.scrollTop??0,el=document.activeElement,key=el?.dataset?.visitTheme,action=el?.dataset?.action,id=el?.id;
  render();
  const next=key?document.querySelector('[data-visit-theme="'+key+'"]'):id?$(id):
   action?[...document.querySelectorAll('#view button[data-action]')].find(b=>b.dataset.action===action):null;
- next?.focus({preventScroll:true});if(Number.isFinite(y))window.scrollTo?.(0,y);
+ if($("visit-options"))$("visit-options").scrollTop=inner;next?.focus({preventScroll:true});if(Number.isFinite(y))window.scrollTo?.(0,y);
  return true;
 }
 function setVisitTheme(field,val){
@@ -2148,84 +2002,21 @@ function setVisitTheme(field,val){
  if(!Object.prototype.hasOwnProperty.call(allowed,field)||!allowed[field].includes(val))return false;
  const before=visitSnapshot(p);p.kid[field]=val;rememberVisitChange(p,before);return rerenderMomVisit();
 }
-function selectVisitFurniture(index){
- const p=currentMomVisit(),f=Number.isInteger(index)?p?.kid.furniture[index]:null;
- if(!f)return false;
- p.selected=f.uid;return rerenderMomVisit();
-}
-function closeVisitFurniture(){
- const p=currentMomVisit();if(!p)return false;p.selected=null;return rerenderMomVisit();
-}
 function addVisitFurniture(i){
  const p=currentMomVisit();if(!p||!outdoorIsItem(i)||p.kid.furniture.length>=Math.max(150,momBox().kid.furniture.length+50))return false;
  const f={uid:uid(),i,x:30+(p.kid.furniture.length%5)*9,y:82};
- const before=visitSnapshot(p);normalizeOutdoorPlacement(f);p.kid.furniture.push(f);p.selected=f.uid;rememberVisitChange(p,before);return rerenderMomVisit();
-}
-function selectedVisitFurniture(){
- const p=currentMomVisit(),index=p?.kid.furniture.findIndex(f=>f.uid===p.selected);
- return index>=0?{p,index,f:p.kid.furniture[index]}:null;
-}
-function sizeVisitFurniture(n,preview=false){
- const a=selectedVisitFurniture();if(!a||!Number.isInteger(n)||n<50||n>150)return false;
- const {p,f,index}=a,before=p.resizeBefore??visitSnapshot(p);
- if(preview)p.resizeBefore=before;
- f.size=n;[f.x,f.y]=clampOutdoor(f.i,n,f.x,f.y);
- const el=document.querySelector('#view #room [data-visit-furniture][data-j="'+index+'"]');
- if(el){el.style.setProperty('--furniture-size',String(n/100));el.style.left=f.x+'%';el.style.top=f.y+'%';}
- const output=$('visit-size-value');if(output)output.textContent=n+'%';
- if(!preview){p.resizeBefore=null;rememberVisitChange(p,before);}
- return true;
-}
-function shiftVisitFurniture(delta){
- const a=selectedVisitFurniture();if(!a||![-1,1].includes(delta))return false;
- const {p,index}=a,items=p.kid.furniture,next=index+delta;
- if(next<0||next>=items.length)return false;
- const before=visitSnapshot(p);[items[index],items[next]]=[items[next],items[index]];rememberVisitChange(p,before);return rerenderMomVisit();
-}
-function removeVisitFurniture(){
- const a=selectedVisitFurniture();if(!a)return false;
- const before=visitSnapshot(a.p);a.p.kid.furniture.splice(a.index,1);a.p.selected=null;rememberVisitChange(a.p,before);return rerenderMomVisit();
+ const before=visitSnapshot(p);normalizeOutdoorPlacement(f);p.kid.furniture.push(f);p.selected="f:"+f.uid;rememberVisitChange(p,before);return rerenderMomVisit();
 }
 function resetMomVisit(){
  if(!inMomVisit())return false;momVisit=null;return rerenderMomVisit();
-}
-function bindVisitFurniture(){
- const p=currentMomVisit(),roomEl=$('room');if(!p||!roomEl)return;
- for(const el of roomEl.querySelectorAll('[data-visit-furniture]')){
-  el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectVisitFurniture(Number(el.dataset.j));}};
-  el.onpointerdown=e=>{
-   if(e.isPrimary===false||e.button!==0||currentMomVisit()!==p)return;
-   const j=Number(el.dataset.j),f=p.kid.furniture[j],r=roomEl.getBoundingClientRect();
-   if(!f||!r.width||!r.height)return;
-   const before=visitSnapshot(p),ox=f.x,oy=f.y;let moved=false;
-   const paint=()=>{el.style.left=f.x+'%';el.style.top=f.y+'%';};
-   el.setPointerCapture(e.pointerId);
-   el.onpointermove=q=>{
-    if(q.pointerId!==e.pointerId||currentMomVisit()!==p||(!moved&&Math.hypot(q.clientX-e.clientX,q.clientY-e.clientY)<4))return;
-    moved=true;
-    [f.x,f.y]=clampOutdoor(f.i,outdoorSize(f),ox+100*(q.clientX-e.clientX)/r.width,oy+100*(q.clientY-e.clientY)/r.height);paint();
-   };
-   const finish=(q,cancel)=>{
-    if(q.pointerId!==e.pointerId)return;
-    el.onpointermove=el.onpointerup=el.onpointercancel=el.onlostpointercapture=null;
-    if(currentMomVisit()!==p)return;
-    if(cancel){f.x=ox;f.y=oy;paint();return;}
-    if(moved)rememberVisitChange(p,before);
-    selectVisitFurniture(j);
-   };
-   el.onpointerup=q=>finish(q,false);el.onpointercancel=el.onlostpointercapture=q=>finish(q,true);
-  };
- }
 }
 document.addEventListener('change',e=>{
  const field=e.target.dataset?.visitTheme;
  if(field)setVisitTheme(field,e.target.value);
  const ornament=e.target.dataset?.visitOrnament;
  if(ornament)setVisitOrnament(ornament,Number(e.target.dataset.visitSlot),e.target.value);
- if(e.target.id==='visit-furniture-select'&&e.target.value!=='')selectVisitFurniture(Number(e.target.value));
- if(e.target.id==='visit-furniture-size')sizeVisitFurniture(Number(e.target.value));
 });
-document.addEventListener('input',e=>{if(e.target.id==='visit-furniture-size')sizeVisitFurniture(Number(e.target.value),true);});
+
 function decorFurnitureStock(k,expanded){
  const order=[15,16,17,5,7];
  const ids=order.filter(id=>total(k,id)>0);
@@ -2259,7 +2050,6 @@ function placeOutdoorFromBag(i){
  if(!act()){outdoorSelected=previous;paintOutdoorEditor();return false;}
  return true;
 }
-function decorFurniturePicker(k){return (k.furniture.length?'<label class="decor-furniture-label">選擇家具 <select id="decor-furniture-select"><option value="">選一件已擺放的家具</option>'+k.furniture.map((f,j)=>'<option value="'+j+'">'+(j+1)+'．'+esc(goods[f.i][0])+'</option>').join('')+'</select></label>':'');}
 function homeDecorPanel(i,k){
  if(who!==i||tab!=='小屋'||window.rewardOpen)return '';
  const old=document.getElementById('home-decor');
@@ -2268,10 +2058,10 @@ function homeDecorPanel(i,k){
  return '<details id="home-decor" class="home-decor" data-owner="'+i+'"'+(keep?' open':'')+'><summary hidden aria-hidden="true" tabindex="-1">布置小屋</summary>'+
   '<div class="home-decor-body"><div class="decor-quick-tools">'+
   '<div class="decor-undo-bar"><button type="button" id="undo-yard" data-action="undoYard()" disabled>復原上一步</button></div>'+
-  decorFurniturePicker(k)+'<div id="decor-editor-dock"></div></div>'+decorFurnitureStock(k,keepStock)+'<h3>外觀</h3>'+(isMomKid(k)?'':'<p class="muted">付費外觀需先在商城購買。</p>'+btn('查看房屋裝飾','openOrnamentShop()'))+'<div id="home-decor-roof"></div>'+
+  '<div id="scene-tool-host"></div></div>'+decorFurnitureStock(k,keepStock)+'<h3>外觀</h3>'+(isMomKid(k)?'':'<p class="muted">付費外觀需先在商城購買。</p>'+btn('查看房屋裝飾','openOrnamentShop()'))+'<div id="home-decor-roof"></div>'+
   gardenThemeControls(i,k)+doorColorControls(i,k)+windowStyleControls(i,k)+ornamentControls(i,k)+
-  '<p class="decor-row-tip">拖曳家具可移動，超出圖片的部分會裁掉。輕點家具或從下方選擇，可調大小、圖層或收回背包。</p>'+
-  '<h3>角色與寵物擺放</h3>'+yardControls(i,k)+avatarControls(i)+
+  '<p class="decor-row-tip">拖曳可移動；點選人物、寵物或家具，可調大小和前後圖層。超出圖片的部分會裁掉。</p>'+
+  '<h3>角色與寵物擺放</h3>'+yardControls(i,k)+'<div class="character-reset">'+btn('人物回原位','resetAvatarPosition()')+'</div>'+
   '</div></details>';
 }
 
@@ -2282,7 +2072,7 @@ render=function(){
  const hadFocus=old?.open&&old.contains?.(document.activeElement);
  const focusedAction=hadFocus?document.activeElement?.dataset?.action:null;
  liveDecorRender.apply(this,arguments);
- bindVisitFurniture();
+
  const cur=$('home-decor');
  if(cur?.open&&cur.dataset.owner===old?.dataset.owner){
   cur.scrollTop=scroll;
@@ -2415,7 +2205,7 @@ decorate();
 
 // One layout change per role, in memory. The restored placement is saved normally.
 (function(){
- const fields=['furniture','petYard','avatarLayout','roofColor','gardenTheme','doorColor','windowStyle','wallColor','ornamentSlots','shutterColor'];
+ const fields=['furniture','petYard','avatarLayout','sceneOrder','roofColor','gardenTheme','doorColor','windowStyle','wallColor','ornamentSlots','shutterColor'];
  const history=new Map();
  let restoring=false;
  const snapshot=k=>({
@@ -2499,4 +2289,182 @@ const topNavRewardAction=actions.openReward;
 actions.openReward=function(){const result=topNavRewardAction.apply(this,arguments);syncTopNav();return result;};
 window.addEventListener('pageshow',e=>{if(e.persisted&&kidTicket){kidTicket=null;closePin();parentSession++;window.rewardOpen=false;render();}});
 syncTopNav();
+
+function sceneEntries(k){
+ const avatar={id:'a',name:k.name+'（人物）',p:avatarLayout(k),n:sceneScale(k.avatarLayout)};
+ const furniture=k.furniture.map((f,j)=>({id:'f:'+f.uid,name:(j+1)+'．'+goods[f.i][0],p:f,n:outdoorSize(f),j}));
+ const pets=petSlots(k).filter(slot=>yardPet(k,slot)).map(slot=>{
+  const p=yardLayout(k,slot);return {id:'p:'+slot,name:eggPetName(yardPet(k,slot))+(p.visible?'':'（已隱藏）'),p,n:sceneScale(p),slot};
+ });
+ const entries=avatar.p.layer===0?[avatar,...furniture,...pets]:[...furniture,avatar,...pets];
+ const map=new Map(entries.map(e=>[e.id,e])),result=[];
+ if(Array.isArray(k.sceneOrder))for(const id of k.sceneOrder){const e=map.get(id);if(e){result.push(e);map.delete(id);}}
+ // New furniture should be reachable immediately, never hidden underneath another item.
+ return [...result,...map.values()];
+}
+function sceneScale(p){return Number.isInteger(p?.sceneScale)&&p.sceneScale>=50&&p.sceneScale<=150?p.sceneScale:100;}
+function scenePosition(e,n,x,y){
+ if(e.j===undefined)return clampYard(x,y);
+ const [a,b]=clampOutdoor(e.p.i,n,x,y);return {x:a,y:b};
+}
+function sceneInfo(){
+ const v=currentMomVisit();
+ if(v)return {v,k:v.kid,selected:v.selected};
+ if(!canEditOutdoor())return null;
+ const k=kidAt(who);
+ return {k,selected:outdoorSelected?.owner===who?(outdoorSelected.key??'f:'+outdoorSelected.uid):null};
+}
+function sceneSelect(id,scroll=false){
+ const s=sceneInfo();if(!s)return false;
+ if(id&&!sceneEntries(s.k).some(e=>e.id===id))return false;
+ if(s.v)s.v.selected=id;
+ else outdoorSelected=id?{owner:who,key:id,...(id.startsWith('f:')?{uid:id.slice(2)}:{})}:null;
+ paintSceneTools();
+ if(scroll&&!s.v&&$('home-decor'))$('home-decor').scrollTop=0;
+ return true;
+}
+function sceneEditor(s){
+ const ordered=sceneEntries(s.k),shown=ordered.filter(e=>e.p.visible!==false),item=shown.find(e=>e.id===s.selected),at=shown.indexOf(item);
+ const opts=shown.map(e=>'<option value="'+esc(e.id)+'"'+(item===e?' selected':'')+'>'+esc(e.name)+'</option>').join('');
+ return '<div class="scene-tools"><label for="scene-target">調整對象</label><select id="scene-target"><option value="">點圖或選擇物件</option>'+opts+'</select>'+
+ (item?'<label for="scene-size">大小 <output id="scene-size-value">'+item.n+'%</output></label><input id="scene-size" type="range" min="50" max="150" value="'+item.n+'">'+
+ '<div class="scene-layer-tools">'+btn('往後一層','sceneShift(-1)',at<1)+btn('往前一層','sceneShift(1)',at>=shown.length-1)+
+ btn('原大小','sceneResize(100)')+(item.j===undefined?'':btn(s.v?'取下':'收回背包','sceneTakeDown()'))+btn('完成調整','sceneDone()')+'</div>':'')+'</div>';
+}
+function sceneKey(el,k){
+ if(el.dataset.j!==undefined)return 'f:'+k.furniture[Number(el.dataset.j)]?.uid;
+ if(el.dataset.petSlot!==undefined)return 'p:'+el.dataset.petSlot;
+ return 'a';
+}
+function sceneNode(id,k){
+ return [...($('room')?.querySelectorAll('.room-character,.pet-yard,.outdoor-item')??[])].find(el=>sceneKey(el,k)===id);
+}
+function scenePaint(el,e,n,p){
+ if(!el)return;
+ el.style.left=p.x+'%';el.style.top=p.y+'%';
+ if(e.j!==undefined)el.style.setProperty('--furniture-size',String(n/100));
+ else{
+  // Keep the feet anchored, and override the base sprite transform in every view.
+  el.style.transformOrigin='50% 93.75%';
+  el.style.transform='translate(-50%,-93.75%) scale('+(n/100)+')';
+ }
+}
+function paintSceneTools(){
+ const host=$('scene-tool-host'),room=$('room'),s=sceneInfo();
+ if(host)host.innerHTML=s?sceneEditor(s):'';
+ if(!room?.querySelectorAll)return;
+ for(const el of room.querySelectorAll('.room-character,.pet-yard,.outdoor-item')){
+  const selected=!!s&&sceneKey(el,s.k)===s.selected;
+  el.classList.toggle('scene-selected',selected);
+  if(s)el.setAttribute('aria-pressed',String(selected));
+ }
+}
+function sceneSave(s,before,repaint){
+ if(s.v)rememberVisitChange(s.v,before);
+ else if(!save(true)){render();return false;}
+ if(repaint){if(s.v)rerenderMomVisit();else render();}
+ return true;
+}
+function sceneSet(s,item,n,x,y,resize){
+ const p=scenePosition(item,n,x,y),before=s.v?visitSnapshot(s.v):null;
+ if(item.n===n&&item.p.x===p.x&&item.p.y===p.y)return true;
+ if(item.j!==undefined){
+  Object.assign(item.p,p);
+  if(resize)item.p.size=n;
+ }else{
+  const val={...item.p,...p};
+  if(resize)val.sceneScale=n;
+  if(item.slot!==undefined)(s.k.petYard??={})[item.slot]=val;
+  else s.k.avatarLayout=val;
+ }
+ return sceneSave(s,before,false);
+}
+function sceneResize(n,preview=false){
+ const s=sceneInfo(),item=s&&sceneEntries(s.k).find(e=>e.id===s.selected);
+ if(!item||!Number.isInteger(n)||n<50||n>150)return false;
+ const el=sceneNode(item.id,s.k),p=scenePosition(item,n,item.p.x,item.p.y);
+ if(!preview&&!sceneSet(s,item,n,p.x,p.y,true))return false;
+ scenePaint(el,item,n,p);
+ const output=$('scene-size-value');if(output)output.textContent=n+'%';
+ const slider=$('scene-size');if(slider)slider.value=String(n);
+ return true;
+}
+function sceneShift(delta){
+ const s=sceneInfo();if(!s||![-1,1].includes(delta))return false;
+ const list=sceneEntries(s.k),active=list.find(e=>e.id===s.selected);
+ if(!active||active.p.visible===false)return false;
+ const shown=list.filter(e=>e.p.visible!==false),other=shown[shown.indexOf(active)+delta];
+ if(!other)return false;
+ const a=list.indexOf(active),b=list.indexOf(other),before=s.v?visitSnapshot(s.v):null;
+ [list[a],list[b]]=[list[b],list[a]];
+ s.k.sceneOrder=list.map(e=>e.id);
+ return sceneSave(s,before,true);
+}
+function sceneDone(){
+ if(!sceneSelect(null))return false;
+ $('scene-target')?.focus({preventScroll:true});
+ return true;
+}
+function sceneTakeDown(){
+ const s=sceneInfo(),item=s&&sceneEntries(s.k).find(e=>e.id===s.selected);
+ if(item?.j===undefined)return false;
+ if(!s.v)return returnFurniture(item.j);
+ const before=visitSnapshot(s.v);s.k.furniture.splice(item.j,1);s.v.selected=null;
+ return sceneSave(s,before,true);
+}
+function bindUnifiedScene(){
+ const room=$('room');
+ if(!room?.querySelectorAll)return;
+ const owner=Number(room.dataset.sceneOwner);
+ const k=room.dataset.sceneVisit==='true'?currentMomVisit()?.kid:kidAt(owner);
+ if(!k||!Array.isArray(k.furniture))return;
+ const entries=new Map(sceneEntries(k).map((e,j)=>[e.id,{e,z:10+j}]));
+ for(const el of room.querySelectorAll('.room-character,.pet-yard,.outdoor-item')){
+  const id=sceneKey(el,k),layer=entries.get(id);if(!layer)continue;
+  el.style.zIndex=layer.z;scenePaint(el,layer.e,layer.e.n,scenePosition(layer.e,layer.e.n,layer.e.p.x,layer.e.p.y));
+  const editable=()=>{const s=sceneInfo();return s?.k===k?s:null;};
+  function now(){return sceneEntries(k).find(e=>e.id===id);}
+  el.onkeydown=e=>{
+   if(!editable())return;
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();sceneSelect(id,true);return;}
+   const d={ArrowLeft:[-2,0],ArrowRight:[2,0],ArrowUp:[0,-2],ArrowDown:[0,2]}[e.key];
+   if(d){
+    e.preventDefault();const item=now(),s=editable();if(!item||!s)return;
+    const p=scenePosition(item,item.n,item.p.x+d[0],item.p.y+d[1]);
+    if(sceneSet(s,item,item.n,p.x,p.y,false)){scenePaint(el,item,item.n,p);sceneSelect(id,true);}
+   }
+  };
+  el.onpointerdown=e=>{
+   if(!editable()||e.isPrimary===false||e.button!==0)return;
+   const item=now(),r=room.getBoundingClientRect();
+   if(!item||!r.width||!r.height)return;
+   const {x,y}=item.p;let moved=false,next={x,y};
+   const coords=q=>scenePosition(item,item.n,x+100*(q.clientX-e.clientX)/r.width,y+100*(q.clientY-e.clientY)/r.height);
+   el.setPointerCapture(e.pointerId);
+   el.onpointermove=q=>{
+    if(q.pointerId!==e.pointerId||!editable()||(!moved&&Math.hypot(q.clientX-e.clientX,q.clientY-e.clientY)<5))return;
+    moved=true;next=coords(q);scenePaint(el,item,item.n,next);
+   };
+   function finish(q,cancel){
+    if(q.pointerId!==e.pointerId)return;
+    el.onpointermove=el.onpointerup=el.onpointercancel=el.onlostpointercapture=null;
+    const s=editable();if(!s)return;
+    if(cancel){scenePaint(el,item,item.n,{x,y});return;}
+    if(!moved||sceneSet(s,item,item.n,next.x,next.y,false))sceneSelect(id,true);
+   }
+   el.onpointerup=q=>finish(q,false);
+   el.onpointercancel=el.onlostpointercapture=q=>finish(q,true);
+  };
+ }
+ paintSceneTools();
+}
+Object.assign(actions,{sceneResize,sceneShift,sceneTakeDown,sceneDone});
+document.addEventListener('input',e=>{if(e.target.id==='scene-size')sceneResize(Number(e.target.value),true);});
+document.addEventListener('change',e=>{
+ if(e.target.id==='scene-size')sceneResize(Number(e.target.value));
+ if(e.target.id==='scene-target'){sceneSelect(e.target.value||null);$('scene-target')?.focus({preventScroll:true});}
+});
+const beforeUnifiedSceneRender=render;
+render=function(){beforeUnifiedSceneRender.apply(this,arguments);bindUnifiedScene();};
+bindUnifiedScene();
 </script></html>
