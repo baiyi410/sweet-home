@@ -1,0 +1,118 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://pzfzhhnykpmpfyukzsno.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>甜蜜小屋｜跨裝置試跑</title><style>
+:root{color-scheme:light;--ink:#5f4139;--rose:#943952;--line:#e9cabe;--paper:#fffaf4;--bg:#fff0e2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#ffe7e8,var(--bg) 64%);color:var(--ink);font:17px/1.55 system-ui,"Noto Sans TC",sans-serif}
+main{max-width:660px;margin:auto;padding:20px 15px 54px}header{padding:8px 6px 2px}h1{font-size:clamp(29px,8vw,48px);line-height:1.15;margin:4px 0 10px}p{margin:8px 0}h2{font-size:21px;margin:0 0 9px}.tag{font-size:13px;font-weight:800;letter-spacing:.12em;color:var(--rose)}.lede{font-size:16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:21px;padding:16px;margin:13px 0;box-shadow:0 4px 13px #9d5b3e13}.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.row>*{flex:0 0 auto}
+button,select,input{font:inherit;color:inherit;border:1px solid #d8aca7;background:#fffefa;border-radius:12px;min-height:46px;padding:8px 12px}button{cursor:pointer;font-weight:700;background:#f8dbe1}button.primary{background:#f6d38a;border-color:#d3a45e}button[disabled]{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a95e71;outline-offset:2px}
+label{display:block;font-weight:700;margin:10px 0 4px}input,select{width:100%;max-width:100%}.muted,small{font-size:14px;color:#79574d}#notice:empty{display:none}#notice{padding:10px 13px;background:#f1eadb;border:1px solid #d8ccb3;border-radius:12px}.err{color:#942d46}summary{cursor:pointer;font-weight:750}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:330px;overflow:auto;font-size:13px;background:#fff1e4;padding:10px;border-radius:10px}
+.report{border-top:1px solid #eee0d8;padding:12px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}.pill{display:inline-block;background:#f5dce4;color:#743447;border-radius:15px;padding:4px 9px;font-size:14px;font-weight:750}
+.balances{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}.balance{min-width:0;padding:7px 4px;background:#fce9bb;border-radius:12px;text-align:center;font-size:14px}.balance strong{display:block;font-size:24px}
+#pairCode{font:700 clamp(19px,6vw,30px) ui-monospace,monospace;margin:8px 0;overflow-wrap:anywhere}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:430px){.two{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><div class="tag">SWEET HOME · 獨立測試</div><h1>甜蜜小屋跨裝置試跑</h1><p class="lede">平板回報，手機核准。這裡只有假任務和測試金幣，不會讀取正式存檔。</p></header>
+<p id="notice" role="status" aria-live="polite"></p>
+<section class="card" id="configure">
+<h2>連到測試專案</h2><p class="muted">只接受 Sweet Home test 的 <b>Publishable key</b>。不要貼資料庫密碼或 Secret key。</p>
+<label for="pubkey">Publishable key（以 sb_publishable_ 開頭）</label><input id="pubkey" autocomplete="off" spellcheck="false" placeholder="sb_publishable_…">
+<label for="roleKey" id="roleKeyLabel">家長測試碼或平板配對碼</label><input id="roleKey" type="password" autocomplete="off" spellcheck="false" placeholder="請只在此頁貼上" aria-labelledby="roleKeyLabel">
+<div class="row" style="margin-top:12px"><button id="parentConnect" class="primary">手機：連線成家長</button><button id="tabletConnect">平板：使用配對碼</button></div>
+</section>
+<div id="workspace" hidden><section class="card"><div class="row"><span id="rolePill" class="pill"></span><button id="refresh">立即更新</button><button id="logOut">離開此裝置</button></div><p id="stamp" class="muted"></p><div id="balances" class="balances"></div></section>
+<section class="card" id="parentPanel" hidden><h2>平板配對</h2><p class="muted">配對碼限用一次，10 分鐘有效。只輸入到妳自己的平板，別貼到聊天室或網址。</p><div class="row"><button id="createPair" class="primary">產生平板配對碼</button><button id="revoke">解除舊平板配對</button></div><p id="pairCode" aria-live="polite"></p></section>
+<section class="card" id="tabletPanel" hidden><h2>送出一筆測試回報</h2><div class="two"><div><label for="kid">角色</label><select id="kid"><option value="1">小玩家 A</option><option value="2">小玩家 B</option><option value="3">小玩家 C</option></select></div><div><label for="task">任務</label><select id="task"><option value="1">測試：摺棉被</option><option value="2">測試：整理書包</option></select></div></div><button id="submit" class="primary" style="margin-top:12px">完成回報</button><p class="muted">同一角色、同一任務、台灣同一天，只接受一筆。</p></section>
+<section class="card"><h2>測試回報紀錄</h2><div id="reports"></div></section></div>
+<details class="card" id="setup"><summary>第一次使用：複製測試安裝程式</summary><p>只在 Supabase 的 <b>Sweet Home test → SQL Editor → New query</b> 貼上並按 <b>Run</b>。把結果的「家長測試碼」貼回這個測試頁，不必傳給任何人。</p><button id="copySql">複製設定 SQL</button><pre id="sql"></pre></details>
+</main>
+<script>
+'use strict';
+const ENDPOINT='https://pzfzhhnykpmpfyukzsno.supabase.co/rest/v1/rpc/sweet_home_sync_pilot_v1';
+const STORE='sweet-home-cross-device-pilot-v1';
+const SQL="-- 甜蜜小屋｜跨裝置同步試跑。請只在 Sweet Home test 執行，不匯入任何正式存檔。\nbegin;\ncreate schema if not exists sweet_sync_pilot_v1;\nrevoke all on schema sweet_sync_pilot_v1 from public, anon, authenticated;\ncreate table if not exists sweet_sync_pilot_v1.devices (\n  credential bytea primary key,\n  role text not null check (role in ('parent','tablet')),\n  expires_at timestamptz not null\n);\ncreate table if not exists sweet_sync_pilot_v1.pair_codes (\n  credential bytea primary key,\n  expires_at timestamptz not null\n);\ncreate table if not exists sweet_sync_pilot_v1.reports (\n  id uuid primary key default gen_random_uuid(),\n  kid integer not null check (kid between 1 and 3),\n  task integer not null check (task between 1 and 2),\n  report_day date not null,\n  submitted_at timestamptz not null default now(),\n  approved_at timestamptz,\n  unique (kid, task, report_day)\n);\nalter table sweet_sync_pilot_v1.devices enable row level security;\nalter table sweet_sync_pilot_v1.pair_codes enable row level security;\nalter table sweet_sync_pilot_v1.reports enable row level security;\nrevoke all on all tables in schema sweet_sync_pilot_v1 from public, anon, authenticated;\n\ncreate or replace function public.sweet_home_sync_pilot_v1(\n  p_command text, p_token text default '', p_args jsonb default '{}'::jsonb\n) returns jsonb\nlanguage plpgsql security definer set search_path = pg_catalog\nas $body$\ndeclare\n  device_role text;\n  raw_token text;\n  challenge text;\n  target_id uuid;\n  child_no integer;\n  task_no integer;\n  taipei_day date := (now() at time zone 'Asia/Taipei')::date;\n  changed boolean := false;\n  report_json jsonb;\n  coin_json jsonb;\nbegin\n  if p_command = 'pair_claim' then\n    challenge := regexp_replace(upper(coalesce(p_args->>'code','')), '[-[:space:]]', '', 'g');\n    if length(challenge) <> 16 or challenge !~ '^[0-9A-F]+$' then\n      raise sqlstate 'PT400' using message = '請輸入完整的平板配對碼。';\n    end if;\n    -- Serialize creation, pairing and revocation for the single demo household.\n    perform pg_advisory_xact_lock(872146510);\n    delete from sweet_sync_pilot_v1.pair_codes\n     where credential = sha256(convert_to(challenge,'UTF8')) and expires_at > now();\n    if not found then raise sqlstate 'PT403' using message = '配對碼不正確、已用過或已過期。'; end if;\n    delete from sweet_sync_pilot_v1.devices where role = 'tablet';\n    raw_token := 'shpt_t_' || replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-','');\n    insert into sweet_sync_pilot_v1.devices values(sha256(convert_to(raw_token,'UTF8')), 'tablet', now()+interval '7 days');\n    return jsonb_build_object('role','tablet','token',raw_token);\n  end if;\n\n  if length(coalesce(p_token,'')) between 60 and 90 then\n    select role into device_role from sweet_sync_pilot_v1.devices\n     where credential = sha256(convert_to(p_token,'UTF8')) and expires_at > now()\n     for share;\n  end if;\n  if device_role is null then\n    raise sqlstate 'PT401' using message = '這台裝置尚未連線，或連線已過期。';\n  end if;\n  if p_command = 'pair_create' or p_command = 'tablet_revoke' then\n    if device_role <> 'parent' then raise sqlstate 'PT403' using message = '只有家長可以管理配對。'; end if;\n    perform pg_advisory_xact_lock(872146510);\n    delete from sweet_sync_pilot_v1.pair_codes;\n    if p_command = 'tablet_revoke' then\n      delete from sweet_sync_pilot_v1.devices where role = 'tablet';\n      return jsonb_build_object('revoked',true);\n    end if;\n    challenge := upper(substr(replace(gen_random_uuid()::text,'-',''),1,16));\n    insert into sweet_sync_pilot_v1.pair_codes values(sha256(convert_to(challenge,'UTF8')),now()+interval '10 minutes');\n    return jsonb_build_object('code',regexp_replace(challenge,'^(.{4})(.{4})(.{4})(.{4})$','\\1-\\2-\\3-\\4'),'minutes',10);\n  elsif p_command = 'submit' then\n    if device_role <> 'tablet' then raise sqlstate 'PT403' using message = '請在平板回報測試任務。'; end if;\n    if coalesce(p_args->>'kid','') !~ '^[123]$' or coalesce(p_args->>'task','') !~ '^[12]$' then\n      raise sqlstate 'PT400' using message = '請選擇測試角色和任務。';\n    end if;\n    child_no := (p_args->>'kid')::integer; task_no := (p_args->>'task')::integer;\n    target_id := null;\n    insert into sweet_sync_pilot_v1.reports(kid,task,report_day)\n      values(child_no,task_no,taipei_day)\n      on conflict(kid,task,report_day) do nothing returning id into target_id;\n    changed := target_id is not null;\n  elsif p_command = 'approve' then\n    if device_role <> 'parent' then raise sqlstate 'PT403' using message = '只有家長可以核准。'; end if;\n    if coalesce(p_args->>'id','') !~ '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$' then\n      raise sqlstate 'PT400' using message = '找不到這筆測試任務。';\n    end if;\n    update sweet_sync_pilot_v1.reports set approved_at = now()\n     where id=(p_args->>'id')::uuid and approved_at is null returning id into target_id;\n    changed := found;\n  elsif p_command <> 'state' or p_command is null then\n    raise sqlstate 'PT400' using message = '不支援的操作。';\n  end if;\n\n  select coalesce(jsonb_agg(to_jsonb(r) order by r.submitted_at desc),'[]'::jsonb)\n    into report_json from (\n      select id,kid,task,report_day,submitted_at,approved_at\n      from sweet_sync_pilot_v1.reports order by submitted_at desc limit 24\n    ) r;\n  select jsonb_object_agg(k, coins) into coin_json\n    from (select k,count(r.approved_at)*10 as coins from generate_series(1,3) k\n    left join sweet_sync_pilot_v1.reports r on k = r.kid group by k) as totals;\n  return jsonb_build_object('role',device_role,'reports',report_json,'coins',coin_json,'changed',changed,'today',taipei_day);\nend;\n$body$;\nrevoke all on function public.sweet_home_sync_pilot_v1(text,text,jsonb) from public;\ngrant execute on function public.sweet_home_sync_pilot_v1(text,text,jsonb) to anon,authenticated;\nnotify pgrst, 'reload schema';\ncommit;\n\n-- The code below is visible only in this SQL Editor result. Paste it into the phone's\n-- test page, never into GitHub, the public HTML, or a chat message.\nwith secret as (\n  select 'shpt_p_' || replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-','') as code\n), saved as (\n  insert into sweet_sync_pilot_v1.devices(credential,role,expires_at)\n  select sha256(convert_to(code,'UTF8')),'parent',now()+interval '7 days' from secret returning true\n)\nselect code as \"家長測試碼（請勿分享）\" from secret, saved;\n";
+const e=id=>document.getElementById(id);
+const kids=['','小玩家 A','小玩家 B','小玩家 C'], tasks=['','摺棉被','整理書包'];
+let session=null, working=false, seq=0, foreground=true, lastGood=null;
+function say(s='',bad=false){e('notice').textContent=s;e('notice').classList.toggle('err',bad)}
+function show(s){e('configure').hidden=!!s;e('workspace').hidden=!s;e('parentPanel').hidden=s?.role!=='parent';e('tabletPanel').hidden=s?.role!=='tablet';e('setup').hidden=!!s;
+ if(s)e('rolePill').textContent=s.role==='parent'?'手機家長端':'平板回報端';}
+function save(next){session=next;try{if(next)localStorage.setItem(STORE,JSON.stringify(next));else localStorage.removeItem(STORE)}catch{}}
+function validKey(v){return /^sb_publishable_[A-Za-z0-9_-]{10,160}$/.test(v);}
+function parentToken(v){return /^shpt_p_[0-9a-f]{64}$/.test(v);}
+function cleanPair(v){return v.toUpperCase().replace(/[-\s]/g,'');}
+class ApiError extends Error{constructor(s,m){super(m);this.status=s}}
+async function rpc(cmd,args={},creds=session){
+ if(!creds||!validKey(creds.key))throw new ApiError(0,'請貼上 sb_publishable_ 開頭的 Publishable key。');
+ let response;
+ try{
+   response=await fetch(ENDPOINT,{method:'POST',credentials:'omit',mode:'cors',referrerPolicy:'no-referrer',cache:'no-store',
+    headers:{'apikey':creds.key,'content-type':'application/json'},
+    body:JSON.stringify({p_command:cmd,p_token:creds.token||'',p_args:args}),signal:AbortSignal.timeout(8000)});
+ }catch{throw new ApiError(0,'現在連不上測試雲端。請確認網路後按「立即更新」。')}
+ const data=await response.json().catch(()=>null);
+ if(!response.ok){
+  let m=data?.code?.startsWith('PT')&&typeof data?.message==='string'?data.message:'連線設定還沒完成。請確認已執行測試安裝 SQL，並貼上正確的 Publishable key。';
+  throw new ApiError(data?.code?.startsWith('PT')?response.status:0,m);
+ }
+ if(!data||typeof data!=='object')throw new ApiError(0,'沒有收到有效的測試資料。');
+ return data;
+}
+function node(tag,text='',css=''){const n=document.createElement(tag);n.textContent=text;if(css)n.className=css;return n;}
+function render(s){
+ lastGood=s;
+ e('stamp').textContent='最後同步：'+new Date().toLocaleTimeString('zh-TW');
+ e('balances').replaceChildren(...kids.slice(1).map((name,i)=>{
+  const d=node('div',name,'balance');d.append(node('strong',String(s.coins?.[i+1]??0)),node('small','測試金幣'));return d;
+ }));
+ const list=e('reports');list.replaceChildren();
+ const reports=Array.isArray(s.reports)?s.reports:[];
+ if(!reports.length){list.append(node('p','還沒有回報。先在平板按一次「完成回報」。','muted'));return;}
+ for(const r of reports){
+  const row=node('div','','report'),left=node('div');
+  left.append(node('b',(kids[r.kid]||'測試角色')+'：'+(tasks[r.task]||'測試任務')),
+   document.createElement('br'),node('small',r.report_day+(r.approved_at?' · 已核准 +10':' · 待核准')));
+  row.append(left);
+  if(session.role==='parent'&&!r.approved_at){const b=node('button','核准 +10','primary');
+   b.addEventListener('click',()=>action(async()=>{
+    const s=await rpc('approve',{id:r.id}); render(s);
+    say(s.changed?'已核准，這筆加了 10 枚測試金幣。':'這筆已核准，沒有重複加金幣。');
+   }));row.append(b)}
+  list.append(row);
+ }
+}
+function busy(on){working=on;for(const id of ['parentConnect','tabletConnect','refresh','submit','createPair','revoke'])e(id).disabled=on;
+ for(const b of e('reports').querySelectorAll('button'))b.disabled=on;}
+async function action(fn){if(working)return;seq++;busy(true);try{await fn()}catch(err){say(err.message||'這次沒有成功，請再試一次。',true);if(err.status===401&&session){e('pubkey').value=session.key;save(null);show(null);}}finally{busy(false)}}
+async function update(manual=false){if(!session||!foreground||working)return;const epoch=++seq, creds=session;
+ try{const s=await rpc('state',{},creds);if(epoch!==seq||session!==creds)return;render(s);if(manual||e('notice').classList.contains('err'))say(manual?'已同步最新測試狀態。':'');}
+ catch(err){if(epoch!==seq||session!==creds)return;if(err.status===401){e('pubkey').value=creds.key;save(null);show(null);}
+  say(err.message,true);}}
+e('parentConnect').onclick=()=>action(async()=>{
+ const key=e('pubkey').value.trim();const token=e('roleKey').value.trim();
+ if(!parentToken(token))throw Error('請貼上 SQL 結果中 shpt_p_ 開頭的家長測試碼。');
+ const verified=await rpc('state',{}, {key,token});
+ if(verified.role!=='parent')throw Error('這不是家長測試碼。');
+ save({key,token,role:'parent'});e('roleKey').value='';show(session);render(verified);say('手機已連線。接著產生平板配對碼。');
+});
+e('tabletConnect').onclick=()=>action(async()=>{
+ const key=e('pubkey').value.trim(), code=cleanPair(e('roleKey').value);
+ if(!/^[A-F0-9]{16}$/.test(code))throw Error('請貼上家長手機產生的平板配對碼。');
+ const data=await rpc('pair_claim',{code},{key});
+ if(data.role!=='tablet'||!/^shpt_t_[0-9a-f]{64}$/.test(data.token))throw Error('沒有收到有效的平板連線資料。');
+ save({key,token:data.token,role:'tablet'});e('roleKey').value='';show(session);
+ const s=await rpc('state');render(s);say('平板已連線，可以回報一筆測試任務。');
+});
+e('refresh').onclick=()=>update(true);
+e('submit').onclick=()=>action(async()=>{const s=await rpc('submit',{kid:Number(e('kid').value),task:Number(e('task').value)});
+ render(s);say(s.changed?'回報成功。現在到手機核准。':'這個角色今天已回報過，沒有重複送出。');});
+e('createPair').onclick=()=>action(async()=>{const s=await rpc('pair_create');e('pairCode').textContent=s.code;say('請把這組碼輸入平板的測試頁。');});
+e('revoke').onclick=()=>{if(!confirm('解除配對後，平板需要重新輸入配對碼。要解除嗎？'))return;action(async()=>{await rpc('tablet_revoke');e('pairCode').textContent='';say('舊平板已解除配對。');});};
+e('logOut').onclick=()=>{if(working)return;seq++;if(session)e('pubkey').value=session.key;save(null);e('pairCode').textContent='';e('roleKey').value='';lastGood=null;show(null);say('已離開。正式版和測試金幣都沒刪。');};
+e('sql').textContent=SQL;
+e('copySql').onclick=async()=>{try{await navigator.clipboard.writeText(SQL);say('已複製設定 SQL。')}catch{const r=document.createRange();r.selectNodeContents(e('sql'));const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);say('已選取設定 SQL，請用瀏覽器的「複製」。');}};
+try{const s=JSON.parse(localStorage.getItem(STORE)||'null');if(s&&validKey(s.key)&&((s.role==='parent'&&parentToken(s.token))||(s.role==='tablet'&&/^shpt_t_[0-9a-f]{64}$/.test(s.token))))session=s;}catch{}
+show(session);if(session)update();
+document.addEventListener('visibilitychange',()=>{foreground=!document.hidden;if(foreground)update()});
+window.addEventListener('online',()=>update());
+setInterval(()=>update(),4500);
+</script></body></html>
